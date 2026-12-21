@@ -4,6 +4,7 @@
  * y mejor separación visual. Responsive con menú lateral deslizante.
  */
 import { useState } from "react";
+import PropTypes from "prop-types";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { clearToken, getUser } from "../services/api.js";
 import HelpGuide from "../components/HelpGuide.jsx";
@@ -85,9 +86,10 @@ const AdminLayout = ({ children }) => {
     navigate("/");
   };
 
+  const isCourier = roleName === "Repartidor";
   const navItems = [
     canSeeDashboard && { to: "/admin", label: "Dashboard", icon: iconMap.dashboard, end: true },
-    { to: "/admin/paquetes", label: "Paquetes", icon: iconMap.paquetes },
+    { to: "/admin/paquetes", label: isCourier ? "Mis entregas" : "Paquetes", icon: iconMap.paquetes },
     isAdmin && { to: "/admin/sucursales", label: "Sucursales", icon: iconMap.sucursales },
     canSeeDistributors && { to: "/admin/distribuidoras", label: "Distribuidoras", icon: iconMap.distribuidoras },
     canSeeClients && { to: "/admin/clientes", label: "Clientes", icon: iconMap.clientes },
@@ -180,7 +182,7 @@ const AdminLayout = ({ children }) => {
         <button
           type="button"
           onClick={() => setMobileOpen(!mobileOpen)}
-          className="flex h-10 w-10 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-50"
+          className="flex h-11 w-11 min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-600 hover:bg-slate-50"
         >
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth="2">
             {mobileOpen ? (
@@ -217,5 +219,7 @@ const AdminLayout = ({ children }) => {
     </div>
   );
 };
+
+AdminLayout.propTypes = { children: PropTypes.node };
 
 export default AdminLayout;

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "node src/server.js",
     "start": "node src/server.js",
+    "lint": "eslint src tests --max-warnings=0",
     "test": "cross-env NODE_ENV=test node --test",
     "test:unit": "cross-env NODE_ENV=test node --test tests/api.test.js",
     "test:concurrency": "cross-env NODE_ENV=test node --test tests/concurrency.test.js",
@@ -29,12 +30,17 @@
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
-    "express": "^4.19.2",
+    "express": "^4.22.1",
+    "jszip": "^3.10.2",
     "pg": "^8.11.5",
-    "uuid": "^9.0.1",
-    "xlsx": "^0.18.5"
+    "uuid": "^11.1.1"
   },
   "devDependencies": {
-    "cross-env": "^10.1.0"
+    "@eslint/js": "^9.39.5",
+    "cross-env": "^10.1.0",
+    "eslint": "^9.39.5"
+  },
+  "overrides": {
+    "uuid": "^11.1.1"
   }
 }

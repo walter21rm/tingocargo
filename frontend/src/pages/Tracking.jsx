@@ -7,35 +7,9 @@ import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import Timeline from "../components/Timeline.jsx";
 import { getTracking, reprogramarTracking } from "../services/api.js";
+import { formatDateTime, formatDateOnly } from "../utils/dates.js";
 
-const normalizeDate = (value) => {
-  if (!value) return null;
-  if (value instanceof Date) return value;
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    if (trimmed.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(trimmed)) {
-      return new Date(trimmed);
-    }
-    const withT = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
-    return new Date(`${withT}Z`);
-  }
-  return new Date(value);
-};
-
-const formatDate = (value) => {
-  const date = normalizeDate(value);
-  if (!date || Number.isNaN(date.getTime())) return value || "";
-  return new Intl.DateTimeFormat("es-PE", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Lima",
-    hour12: true
-  }).format(date);
-};
+const formatDate = formatDateTime;
 
 const statusTone = (status) => {
   if (status === "Entregado") return "bg-brand-50 text-brand-700";
@@ -224,15 +198,14 @@ const Tracking = () => {
 
               <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-100">
                 <p className="text-sm font-semibold text-slate-700">
-                  Cliente destino
+                  Destinatario
                 </p>
                 <p className="mt-2 text-lg font-semibold text-slate-900">
-                  {tracking.destinatario?.nombre || "Sin destinatario"}
+                  {tracking.destinatario?.nombre || "Destinatario oculto"}
                 </p>
-                <div className="mt-3 text-sm text-slate-500">
-                  <p>{tracking.destinatario?.direccion || "Dirección no registrada"}</p>
-                  <p>{tracking.destinatario?.telefono || "Teléfono no registrado"}</p>
-                </div>
+                <p className="mt-3 text-sm text-slate-500">
+                  Por privacidad solo se muestran datos parciales en el seguimiento público.
+                </p>
               </div>
 
               <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-100">
@@ -241,16 +214,17 @@ const Tracking = () => {
                 <p className="text-slate-800">
                   {tracking.descripcion || "Sin descripción"}
                 </p>
+                {tracking.destinoTexto && (
+                  <>
+                    <p className="mt-3 text-sm text-slate-500">Destino</p>
+                    <p className="text-slate-800">{tracking.destinoTexto}</p>
+                  </>
+                )}
                 {tracking.reprogramacionFecha && (
                   <div className="mt-4 rounded-xl bg-brand-50 border border-brand-100 px-4 py-3">
                     <p className="text-xs font-semibold text-brand-700">Próxima entrega programada</p>
                     <p className="mt-1 text-sm text-slate-800">
-                      {new Date(tracking.reprogramacionFecha + "T12:00:00").toLocaleDateString("es-PE", {
-                        weekday: "short",
-                        day: "numeric",
-                        month: "short",
-                        year: "numeric"
-                      })}{" "}
+                      {formatDateOnly(tracking.reprogramacionFecha)}{" "}
                       • {tracking.reprogramacionHoraInicio} — {tracking.reprogramacionHoraFin}
                     </p>
                     {tracking.reprogramacionDireccion && (

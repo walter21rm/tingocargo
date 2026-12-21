@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 /**
  * ConfirmModal.jsx — SA1/SA4: Modal de confirmación para acciones críticas
  * Muestra una advertencia antes de ejecutar acciones destructivas o irreversibles.
@@ -53,3 +54,16 @@ const ConfirmModal = ({ open, title, message, confirmText, cancelText, onConfirm
 };
 
 export default ConfirmModal;
+
+ConfirmModal.propTypes = {
+  open: PropTypes.bool,
+  title: PropTypes.string,
+  message: PropTypes.string,
+  confirmText: PropTypes.string,
+  cancelText: PropTypes.string,
+  onConfirm: PropTypes.func,
+  onCancel: PropTypes.func,
+  danger: PropTypes.bool,
+  loading: PropTypes.bool
+};
+

@@ -355,7 +355,7 @@ export const getTrackingByCode = (code) => {
 
 /** Lista usuarios omitiendo el campo passwordHash por seguridad */
 export const listUsers = () =>
-  users.map(({ passwordHash, ...rest }) => rest);
+  users.map(({ passwordHash: _passwordHash, ...rest }) => rest);
 
 export const getUserByEmail = (email) => {
   if (!email) return null;
@@ -377,7 +377,7 @@ export const listOperators = () => {
   if (!operatorRole) return [];
   return users
     .filter((user) => user.rolId === operatorRole.id && user.activo)
-    .map(({ passwordHash, ...rest }) => rest);
+    .map(({ passwordHash: _passwordHash, ...rest }) => rest);
 };
 
 export const listCouriers = () => {
@@ -385,7 +385,7 @@ export const listCouriers = () => {
   if (!courierRole) return [];
   return users
     .filter((user) => user.rolId === courierRole.id && user.activo)
-    .map(({ passwordHash, ...rest }) => rest);
+    .map(({ passwordHash: _passwordHash, ...rest }) => rest);
 };
 
 export const getUserById = (id) => users.find((user) => user.id === id) || null;
@@ -406,7 +406,7 @@ export const createUser = (data) => {
     creadoEn: now()
   };
   users.push(user);
-  const { passwordHash, ...safeUser } = user;
+  const { passwordHash: _passwordHash, ...safeUser } = user;
   return safeUser;
 };
 
@@ -427,7 +427,7 @@ export const updateUser = (id, data) => {
     vehiculo: data.vehiculo !== undefined ? data.vehiculo : existing.vehiculo
   };
   users[index] = updated;
-  const { passwordHash, ...safeUser } = updated;
+  const { passwordHash: _passwordHash, ...safeUser } = updated;
   return safeUser;
 };
 
@@ -435,7 +435,7 @@ export const deleteUser = (id) => {
   const index = users.findIndex((user) => user.id === id);
   if (index === -1) return null;
   const [removed] = users.splice(index, 1);
-  const { passwordHash, ...safeUser } = removed;
+  const { passwordHash: _passwordHash, ...safeUser } = removed;
   return safeUser;
 };
 
@@ -523,6 +523,20 @@ export const updatePackageRepartidor = (id, repartidorId) => {
   return pkg;
 };
 
+const deriveEstadoPago = (pagado, metodoPago) => {
+  if (pagado) return "Pagado";
+  if (metodoPago === "efectivo") return "Pendiente de cobro";
+  return "Pendiente";
+};
+
+const withPagoState = (pkg) => {
+  if (!pkg) return null;
+  return {
+    ...pkg,
+    estadoPago: deriveEstadoPago(Boolean(pkg.pagado), pkg.metodoPago || null)
+  };
+};
+
 /** Marca un paquete como pagado y registra el método de pago */
 export const markPackagePagado = (id, metodoPago = null) => {
   const pkg = packages.find((p) => p.id === id);
@@ -531,8 +545,27 @@ export const markPackagePagado = (id, metodoPago = null) => {
   pkg.metodoPago = METODOS_PAGO_VALIDOS.includes(metodoPago)
     ? metodoPago
     : null;
-  return pkg;
+  return withPagoState(pkg);
 };
+
+/** Registra pago en efectivo pendiente de cobro (portal cliente — D-12) */
+export const markPackagePendienteCobro = (id, metodoPago = "efectivo") => {
+  const pkg = packages.find((p) => p.id === id);
+  if (!pkg) return null;
+  pkg.pagado = false;
+  pkg.metodoPago = METODOS_PAGO_VALIDOS.includes(metodoPago)
+    ? metodoPago
+    : "efectivo";
+  return withPagoState(pkg);
+};
+
+/** Cuenta paquetes donde el usuario es operador o repartidor (D-06) */
+export const countPackagesByUser = (userId) =>
+  packages.filter(
+    (p) =>
+      String(p.operadorId) === String(userId) ||
+      String(p.repartidorId) === String(userId)
+  ).length;
 
 export const getRoleById = (id) =>
   roles.find((role) => role.id === id) || null;

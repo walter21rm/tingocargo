@@ -19,9 +19,9 @@
     "auth": {
       "adminUser": "admin",
       "adminPass": "admin123",
-      "seedNombre": "Walter",
-      "seedEmail": "wruizmarin21@gmail.com",
-      "seedPassword": "wally21",
+      "seedNombre": "Administrador",
+      "seedEmail": "admin@example.com",
+      "seedPassword": "changeme",
       "inactividadMinutos": 30,
       "tokenKey": "adminToken",
       "userKey": "adminUser"

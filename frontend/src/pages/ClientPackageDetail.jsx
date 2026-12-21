@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { getPackageById, payClientPackage, getUser, prepareMpPayment } from "../services/api.js";
 import Timeline from "../components/Timeline.jsx";
+import { formatDateTime } from "../utils/dates.js";
 
 const METODOS_PAGO = [
   { id: "tarjeta", label: "Tarjeta de crédito/débito", icon: "💳" },
@@ -14,19 +15,18 @@ const METODOS_PAGO = [
   { id: "efectivo", label: "Efectivo", icon: "💵" }
 ];
 
-const formatDate = (value) => {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value || "";
-  return new Intl.DateTimeFormat("es-PE", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Lima",
-    hour12: true
-  }).format(date);
+const formatDate = formatDateTime;
+
+const paymentLabel = (pkg) => {
+  if (!pkg) return "Pendiente";
+  if (pkg.pagado || pkg.estadoPago === "Pagado") return "Pagado";
+  if (
+    pkg.estadoPago === "Pendiente de cobro" ||
+    (!pkg.pagado && pkg.metodoPago === "efectivo")
+  ) {
+    return "Pendiente de cobro";
+  }
+  return "Pendiente";
 };
 
 const statusTone = (status) => {
@@ -57,6 +57,7 @@ const ClientPackageDetail = () => {
 
   useEffect(() => {
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload when package id changes
   }, [id]);
 
   useEffect(() => {
@@ -70,6 +71,9 @@ const ClientPackageDetail = () => {
     const isRemitente = String(pkg.remitenteClienteId) === String(user.clienteId);
     const isDestinatario = String(pkg.destinatarioId) === String(user.clienteId);
     if (pkg.pagado) return false;
+    if (pkg.estadoPago === "Pendiente de cobro" || pkg.metodoPago === "efectivo") {
+      return false;
+    }
     if (pkg.quienPaga === "remitente" && !isRemitente) return false;
     if (pkg.quienPaga === "destinatario" && !isDestinatario) return false;
     if (pkg.pesoKg > 2 && (!pkg.precioEnvio || pkg.precioEnvio <= 0)) return false;
@@ -83,7 +87,11 @@ const ClientPackageDetail = () => {
     setNotice("");
     try {
       await payClientPackage(pkg.id, selectedMethod);
-      setNotice("Pago registrado correctamente.");
+      setNotice(
+        selectedMethod === "efectivo"
+          ? "Pago en efectivo registrado como pendiente de cobro."
+          : "Pago registrado correctamente."
+      );
       setPaymentModalOpen(false);
       setSelectedMethod(null);
       await load();
@@ -167,9 +175,17 @@ const ClientPackageDetail = () => {
               </p>
               <p className="mt-1 text-sm text-slate-500">
                 Pago: {pkg.quienPaga === "remitente" ? "Remitente" : "Destinatario al recibir"}
-                {pkg.pagado && (
-                  <span className="ml-2 text-brand-600 font-semibold">• Pagado</span>
-                )}
+                <span
+                  className={`ml-2 font-semibold ${
+                    paymentLabel(pkg) === "Pagado"
+                      ? "text-brand-600"
+                      : paymentLabel(pkg) === "Pendiente de cobro"
+                        ? "text-amber-600"
+                        : "text-slate-500"
+                  }`}
+                >
+                  • {paymentLabel(pkg)}
+                </span>
               </p>
             </div>
 
@@ -189,6 +205,10 @@ const ClientPackageDetail = () => {
               <p className="text-sm font-semibold text-slate-700">Pago</p>
               {pkg.pagado ? (
                 <p className="mt-3 text-brand-600 font-semibold">Envío pagado</p>
+              ) : paymentLabel(pkg) === "Pendiente de cobro" ? (
+                <p className="mt-3 text-amber-600 font-semibold">
+                  Pendiente de cobro (efectivo)
+                </p>
               ) : canPay() ? (
                 <div className="mt-4">
                   <p className="text-sm text-slate-600">

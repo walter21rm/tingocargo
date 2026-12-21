@@ -7,10 +7,9 @@ import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   createClientPackage,
-  listClients,
-  listBranches,
-  getUser,
-  createClient,
+  listClientRecipients,
+  listClientBranches,
+  createClientRecipient,
   getDniData,
   getPublicConfig
 } from "../services/api.js";
@@ -19,7 +18,6 @@ import { DEFAULT_PHONE_COUNTRY, onlyDigits } from "../utils/phone.js";
 
 const ClientPackageNew = () => {
   const navigate = useNavigate();
-  const user = getUser();
   const [clients, setClients] = useState([]);
   const [branches, setBranches] = useState([]);
   const [form, setForm] = useState({
@@ -55,11 +53,10 @@ const ClientPackageNew = () => {
   const loadData = async () => {
     try {
       const [clientsData, branchesData] = await Promise.all([
-        listClients(),
-        listBranches()
+        listClientRecipients(),
+        listClientBranches()
       ]);
-      const myId = String(user?.clienteId || "");
-      setClients(clientsData.filter((c) => String(c.id) !== myId));
+      setClients(clientsData);
       setBranches(branchesData);
       getPublicConfig().then((cfg) => {
         if (cfg.tarifas) {
@@ -169,7 +166,7 @@ const ClientPackageNew = () => {
         ...newClient,
         tipo: newClient.tipoDocumento === "dni" ? "persona" : "empresa"
       };
-      const created = await createClient(payload);
+      const created = await createClientRecipient(payload);
       setClients((prev) => [...prev, created]);
       setForm((prev) => ({ ...prev, destinatarioId: String(created.id) }));
       setShowNewClient(false);

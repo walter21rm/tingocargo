@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { getToken, login, setToken, setUser } from "../services/api.js";
+import { getToken, getUser, login, setToken, setUser } from "../services/api.js";
 
 const AdminLogin = () => {
   const navigate = useNavigate();
@@ -39,6 +39,8 @@ const AdminLogin = () => {
       );
       if (data.user?.roleName === "Cliente") {
         navigate("/cliente");
+      } else if (data.user?.roleName === "Repartidor") {
+        navigate("/admin/paquetes");
       } else {
         navigate("/admin");
       }
@@ -50,7 +52,13 @@ const AdminLogin = () => {
   };
 
   useEffect(() => {
-    if (getToken()) {
+    if (!getToken()) return;
+    const user = getUser();
+    if (user?.roleName === "Repartidor") {
+      navigate("/admin/paquetes", { replace: true });
+    } else if (user?.roleName === "Cliente") {
+      navigate("/cliente", { replace: true });
+    } else {
       navigate("/admin", { replace: true });
     }
   }, [navigate]);
