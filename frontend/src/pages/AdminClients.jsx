@@ -7,15 +7,6 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { listClients } from "../services/api.js";
 
-const emptyForm = {
-  tipo: "persona",
-  nombre: "",
-  documento: "",
-  telefono: "",
-  email: "",
-  direccion: ""
-};
-
 const AdminClients = () => {
   const [clients, setClients] = useState([]);
   const [error, setError] = useState("");

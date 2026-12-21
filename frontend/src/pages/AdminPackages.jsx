@@ -44,6 +44,7 @@ const AdminPackages = () => {
 
   useEffect(() => {
     load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- initial load
   }, []);
 
   const handleNew = () => {

@@ -211,7 +211,8 @@ describe("Pruebas de concurrencia API logística", () => {
           sucursalOrigenId: "b1",
           sucursalDestinoId: "b2",
           destinoTexto: `Jr. Concurrencia ${i + 1}`,
-          descripcion: `Paquete paralelo ${i + 1}`
+          descripcion: `Paquete paralelo ${i + 1}`,
+          pesoKg: 1
         })
       })
     );

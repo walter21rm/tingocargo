@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 /**
  * ErrorBoundary.jsx — FI3/FI4: Componente de tolerancia a fallos
  * Captura errores de renderizado en React y muestra una pantalla de recuperación
@@ -78,3 +79,5 @@ class ErrorBoundary extends Component {
 }
 
 export default ErrorBoundary;
+
+ErrorBoundary.propTypes = { children: PropTypes.node };

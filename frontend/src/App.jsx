@@ -47,6 +47,7 @@ import ClientPackageDetail from "./pages/ClientPackageDetail.jsx";
 import ClientTracking from "./pages/ClientTracking.jsx";
 import PaymentResult from "./pages/PaymentResult.jsx";
 import { useEffect } from "react";
+import PropTypes from "prop-types";
 import { getToken, getUser, getPublicConfig } from "./services/api.js";
 import { loadCountriesFromConfig } from "./utils/phone.js";
 
@@ -61,11 +62,15 @@ const RequireAuth = ({ children }) => {
   return children;
 };
 
-/** Redirige a /admin si el rol del usuario no está en la lista permitida */
+/** Redirige si el rol del usuario no está en la lista permitida */
 const RequireRole = ({ roles, children }) => {
   const user = getUser();
   const roleName = user?.roleName;
   if (!roleName || !roles.includes(roleName)) {
+    // D-04: el repartidor no tiene dashboard; evita bucle en /admin
+    if (roleName === "Repartidor") {
+      return <Navigate to="/admin/paquetes" replace />;
+    }
     return <Navigate to="/admin" replace />;
   }
   return children;
@@ -80,6 +85,11 @@ const RequireClient = ({ children }) => {
   }
   return children;
 };
+
+RequireAuth.propTypes = { children: PropTypes.node };
+RequireRole.propTypes = { roles: PropTypes.arrayOf(PropTypes.string).isRequired, children: PropTypes.node };
+RequireClient.propTypes = { children: PropTypes.node };
+
 
 const App = () => {
   const location = useLocation();
@@ -189,9 +199,13 @@ const App = () => {
             <Route
               index
               element={
-                <RequireRole roles={["Administrador", "Operador logístico"]}>
-                  <AdminDashboard />
-                </RequireRole>
+                getUser()?.roleName === "Repartidor" ? (
+                  <Navigate to="/admin/paquetes" replace />
+                ) : (
+                  <RequireRole roles={["Administrador", "Operador logístico"]}>
+                    <AdminDashboard />
+                  </RequireRole>
+                )
               }
             />
             <Route path="paquetes" element={<AdminPackages />} />

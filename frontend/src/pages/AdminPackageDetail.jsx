@@ -20,35 +20,10 @@ import {
   prepareMpPayment
 } from "../services/api.js";
 import ConfirmModal from "../components/ConfirmModal.jsx";
+import { formatDateTime, formatDateOnly } from "../utils/dates.js";
+import { buildBoletaHtml } from "../components/packageDetail/buildBoletaHtml.js";
 
-const normalizeDate = (value) => {
-  if (!value) return null;
-  if (value instanceof Date) return value;
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    if (trimmed.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(trimmed)) {
-      return new Date(trimmed);
-    }
-    const withT = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
-    return new Date(`${withT}Z`);
-  }
-  return new Date(value);
-};
-
-const formatDate = (value) => {
-  const date = normalizeDate(value);
-  if (!date || Number.isNaN(date.getTime())) return value || "";
-  return new Intl.DateTimeFormat("es-PE", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Lima",
-    hour12: true
-  }).format(date);
-};
+const formatDate = formatDateTime;
 
 const statusTone = (status) => {
   if (status === "Entregado") return "bg-brand-50 text-brand-700";
@@ -65,10 +40,6 @@ const AdminPackageDetail = () => {
     roleName === "Administrador" || roleName === "Operador logístico";
   const canConfirmEntrega = canMarkSalida || roleName === "Repartidor";
   const canMarkFailed = canConfirmEntrega;
-  const canCallOperator =
-    roleName === "Administrador" || roleName === "Repartidor";
-  const canCallCourier =
-    roleName === "Administrador" || roleName === "Operador logístico";
   const [pkg, setPkg] = useState(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -103,6 +74,7 @@ const AdminPackageDetail = () => {
 
   useEffect(() => {
     loadPackage();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reload only when route id changes
   }, [id]);
 
   useEffect(() => {
@@ -143,26 +115,17 @@ const AdminPackageDetail = () => {
     const nombre = pkg?.destinatario?.nombre || pkg?.remitente?.nombre || "cliente";
     const codigo = pkg?.codigoSeguimiento || "";
     const estado = pkg?.estadoActual || "En Almacén";
-    let texto = "";
-    if (estado === "En Almacén") {
-      texto = `Hola ${nombre}, tu paquete con código ${codigo} se encuentra actualmente en nuestro almacén y pronto saldrá en camino. Puedes rastrear su estado en cualquier momento ingresando este código en nuestra página de seguimiento.`;
-    } else if (estado === "En Tránsito") {
-      texto = `Hola ${nombre}, tu paquete con código ${codigo} está en camino hacia ti. Puedes rastrear su estado en cualquier momento ingresando este código en nuestra página de seguimiento.`;
-    } else if (estado === "Entregado") {
-      texto = `Hola ${nombre}, tu paquete con código ${codigo} fue entregado correctamente. Gracias por confiar en nosotros.`;
-    } else if (estado === "Intento fallido") {
-      texto = `Hola ${nombre}, hubo un intento de entrega de tu paquete con código ${codigo}. Por favor contáctanos para reprogramar la entrega.`;
-    } else {
-      texto = `Hola ${nombre}, consulta sobre tu paquete con código ${codigo}. Puedes rastrear su estado ingresando este código en nuestra página de seguimiento.`;
-    }
+    const textoByEstado = {
+      "En Almacén": `Hola ${nombre}, tu paquete con código ${codigo} se encuentra actualmente en nuestro almacén y pronto saldrá en camino. Puedes rastrear su estado en cualquier momento ingresando este código en nuestra página de seguimiento.`,
+      "En Tránsito": `Hola ${nombre}, tu paquete con código ${codigo} está en camino hacia ti. Puedes rastrear su estado en cualquier momento ingresando este código en nuestra página de seguimiento.`,
+      Entregado: `Hola ${nombre}, tu paquete con código ${codigo} fue entregado correctamente. Gracias por confiar en nosotros.`,
+      "Intento fallido": `Hola ${nombre}, hubo un intento de entrega de tu paquete con código ${codigo}. Por favor contáctanos para reprogramar la entrega.`
+    };
+    const texto =
+      textoByEstado[estado] ||
+      `Hola ${nombre}, consulta sobre tu paquete con código ${codigo}. Puedes rastrear su estado ingresando este código en nuestra página de seguimiento.`;
     const message = encodeURIComponent(texto);
     window.open(`https://wa.me/${phone}?text=${message}`, "_blank");
-  };
-
-  const dialPhone = (rawPhone) => {
-    const phone = (rawPhone || "").replace(/[^\d+]/g, "");
-    if (!phone) return;
-    window.location.href = `tel:${phone}`;
   };
 
   const openWhatsApp = (rawPhone) => {
@@ -395,136 +358,7 @@ const AdminPackageDetail = () => {
       setNotice("No se pudo abrir la ventana. Permite las ventanas emergentes.");
       return;
     }
-    const fecha = formatDate(pkg.creadoEn);
-    const fechaPago = pkg.pagadoEn ? formatDate(pkg.pagadoEn) : fecha;
-    const html = `<!DOCTYPE html>
-<html lang="es">
-<head>
-<meta charset="UTF-8">
-<title>Boleta - ${pkg.codigoSeguimiento}</title>
-<style>
-  * { margin: 0; padding: 0; box-sizing: border-box; }
-  body { font-family: 'Segoe UI', system-ui, sans-serif; color: #1e293b; padding: 40px; background: #fff; }
-  .boleta { max-width: 700px; margin: 0 auto; }
-  .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 3px solid #177a55; padding-bottom: 20px; margin-bottom: 24px; }
-  .brand { display: flex; align-items: center; gap: 12px; }
-  .brand-icon { width: 48px; height: 48px; background: #177a55; border-radius: 12px; display: flex; align-items: center; justify-content: center; }
-  .brand-icon svg { width: 24px; height: 24px; stroke: white; fill: none; stroke-width: 2; }
-  .brand-name { font-size: 22px; font-weight: 800; color: #177a55; }
-  .brand-sub { font-size: 11px; color: #94a3b8; }
-  .boleta-title { text-align: right; }
-  .boleta-title h2 { font-size: 24px; font-weight: 800; color: #177a55; text-transform: uppercase; letter-spacing: 2px; }
-  .boleta-title p { font-size: 12px; color: #64748b; margin-top: 4px; }
-  .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
-  .info-box { border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px; }
-  .info-box h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #94a3b8; font-weight: 700; margin-bottom: 8px; }
-  .info-box p { font-size: 13px; color: #334155; line-height: 1.6; }
-  .info-box .name { font-size: 15px; font-weight: 700; color: #0f172a; }
-  table { width: 100%; border-collapse: collapse; margin-bottom: 24px; }
-  thead th { background: #f1f5f9; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #64748b; font-weight: 700; padding: 10px 16px; text-align: left; }
-  thead th:first-child { border-radius: 8px 0 0 8px; }
-  thead th:last-child { border-radius: 0 8px 8px 0; text-align: right; }
-  tbody td { padding: 12px 16px; font-size: 13px; color: #334155; border-bottom: 1px solid #f1f5f9; }
-  tbody td:last-child { text-align: right; font-weight: 600; }
-  .totals { display: flex; justify-content: flex-end; margin-bottom: 24px; }
-  .totals-box { width: 280px; }
-  .totals-row { display: flex; justify-content: space-between; padding: 8px 0; font-size: 13px; color: #475569; }
-  .totals-row.total { border-top: 2px solid #177a55; padding-top: 12px; margin-top: 4px; font-size: 16px; font-weight: 800; color: #177a55; }
-  .payment-badge { display: inline-flex; align-items: center; gap: 6px; background: #ecfdf5; color: #177a55; border: 1px solid #a7f3d0; border-radius: 20px; padding: 6px 16px; font-size: 12px; font-weight: 700; }
-  .footer { border-top: 1px solid #e2e8f0; padding-top: 20px; text-align: center; }
-  .footer p { font-size: 11px; color: #94a3b8; line-height: 1.8; }
-  .footer .thanks { font-size: 14px; color: #177a55; font-weight: 700; margin-bottom: 8px; }
-  @media print { body { padding: 20px; } .no-print { display: none; } }
-</style>
-</head>
-<body>
-<div class="boleta">
-  <div class="header">
-    <div class="brand">
-      <div class="brand-icon">
-        <svg viewBox="0 0 24 24"><path d="M3 7h11v10H3z"/><path d="M14 10h4l3 3v4h-7z"/><circle cx="7" cy="19" r="1.5"/><circle cx="18" cy="19" r="1.5"/></svg>
-      </div>
-      <div>
-        <div class="brand-name">TingoCargo</div>
-        <div class="brand-sub">Tingo María, Huánuco — RUC: 10000000001</div>
-      </div>
-    </div>
-    <div class="boleta-title">
-      <h2>Boleta de Venta</h2>
-      <p><strong>${pkg.codigoSeguimiento}</strong></p>
-      <p>Fecha: ${fechaPago}</p>
-    </div>
-  </div>
-
-  <div class="info-grid">
-    <div class="info-box">
-      <h4>Remitente</h4>
-      <p class="name">${pkg.remitente?.nombre || "—"}</p>
-      <p>${pkg.remitente?.documento ? "Doc: " + pkg.remitente.documento : ""}</p>
-      <p>${pkg.remitente?.telefono || ""}</p>
-    </div>
-    <div class="info-box">
-      <h4>Destinatario</h4>
-      <p class="name">${pkg.destinatario?.nombre || "—"}</p>
-      <p>${pkg.destinatario?.direccion || ""}</p>
-      <p>${pkg.destinatario?.telefono || ""}</p>
-    </div>
-  </div>
-
-  <table>
-    <thead>
-      <tr>
-        <th>Descripción</th>
-        <th>Detalle</th>
-        <th>Monto</th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr>
-        <td><strong>Servicio de envío</strong><br><span style="font-size:11px;color:#94a3b8">Código: ${pkg.codigoSeguimiento}</span></td>
-        <td>${pkg.descripcion || "Paquete estándar"}${pkg.pesoKg ? "<br>Peso: " + pkg.pesoKg + " kg" : ""}</td>
-        <td>S/ ${(pkg.precioEnvio || 0).toFixed(2)}</td>
-      </tr>
-    </tbody>
-  </table>
-
-  <div class="totals">
-    <div class="totals-box">
-      <div class="totals-row">
-        <span>Subtotal</span>
-        <span>S/ ${(pkg.precioEnvio || 0).toFixed(2)}</span>
-      </div>
-      <div class="totals-row">
-        <span>IGV (incl.)</span>
-        <span>S/ ${((pkg.precioEnvio || 0) * 0.18 / 1.18).toFixed(2)}</span>
-      </div>
-      <div class="totals-row total">
-        <span>Total</span>
-        <span>S/ ${(pkg.precioEnvio || 0).toFixed(2)}</span>
-      </div>
-    </div>
-  </div>
-
-  <div style="margin-bottom:20px">
-    <span class="payment-badge">✓ Pagado — ${pkg.metodoPago || "N/A"}</span>
-    <span style="margin-left:8px;font-size:12px;color:#64748b">Paga: ${pkg.quienPaga === "remitente" ? "Remitente" : "Destinatario"}</span>
-  </div>
-
-  <div class="footer">
-    <p class="thanks">¡Gracias por confiar en TingoCargo!</p>
-    <p>Distribución segura — Tingo María, Perú</p>
-    <p>Este documento es una representación impresa de la boleta electrónica.</p>
-  </div>
-
-  <div class="no-print" style="text-align:center;margin-top:30px">
-    <button onclick="window.print()" style="background:#177a55;color:white;border:none;padding:12px 32px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer">
-      Imprimir / Guardar PDF
-    </button>
-  </div>
-</div>
-</body>
-</html>`;
-    win.document.write(html);
+    win.document.write(buildBoletaHtml(pkg));
     win.document.close();
   };
 
@@ -752,12 +586,7 @@ const AdminPackageDetail = () => {
                 <div className="mt-4 rounded-xl bg-brand-50 border border-brand-100 px-4 py-3">
                   <p className="text-xs font-semibold text-brand-700">Próxima entrega programada</p>
                   <p className="mt-1 text-sm text-slate-800">
-                    {new Date(pkg.reprogramacionFecha + "T12:00:00").toLocaleDateString("es-PE", {
-                      weekday: "short",
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric"
-                    })}{" "}
+{formatDateOnly(pkg.reprogramacionFecha)}{" "}
                     • {pkg.reprogramacionHoraInicio} — {pkg.reprogramacionHoraFin}
                   </p>
                   {pkg.reprogramacionDireccion && (
@@ -826,7 +655,7 @@ const AdminPackageDetail = () => {
                               type="button"
                               onClick={() => openWhatsApp(c.phone)}
                               title={`WhatsApp a ${c.nombre || c.label}`}
-                              className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100"
+                              className="flex h-11 w-11 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100"
                             >
                               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="currentColor">
                                 <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z" />
@@ -836,7 +665,7 @@ const AdminPackageDetail = () => {
                             <a
                               href={`tel:${cleanPhone}`}
                               title={`Llamar a ${c.nombre || c.label}`}
-                              className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-50 text-brand-600 transition-colors hover:bg-brand-100"
+                              className="flex h-11 w-11 items-center justify-center rounded-lg bg-brand-50 text-brand-600 transition-colors hover:bg-brand-100"
                             >
                               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07 19.5 19.5 0 01-6-6A19.79 19.79 0 012.12 4.18 2 2 0 014.11 2h3a2 2 0 012 1.72c.127.96.362 1.903.7 2.81a2 2 0 01-.45 2.11L8.09 9.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.338 1.85.573 2.81.7A2 2 0 0122 16.92z" />
@@ -848,7 +677,7 @@ const AdminPackageDetail = () => {
                                 navigator.clipboard.writeText(c.phone).then(() => setNotice(`Número ${c.phone} copiado.`)).catch(() => setNotice(`Número: ${c.phone}`));
                               }}
                               title="Copiar número"
-                              className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-50 text-slate-500 transition-colors hover:bg-slate-100"
+                              className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-50 text-slate-500 transition-colors hover:bg-slate-100"
                             >
                               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2">
                                 <rect x="9" y="9" width="13" height="13" rx="2" />

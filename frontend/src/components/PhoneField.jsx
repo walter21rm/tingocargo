@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 /**
  * PhoneField.jsx — Campo de teléfono con selector de país
  * Campo de teléfono con selector de país (bandera y código).
@@ -136,6 +137,16 @@ const PhoneField = ({
       )}
     </label>
   );
+};
+
+PhoneField.propTypes = {
+  countryName: PropTypes.string,
+  numberName: PropTypes.string,
+  countryValue: PropTypes.string,
+  numberValue: PropTypes.string,
+  onChange: PropTypes.func,
+  label: PropTypes.string,
+  error: PropTypes.string
 };
 
 export default PhoneField;

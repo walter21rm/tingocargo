@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 /**
  * HelpGuide.jsx — CI4: Guía de ayuda interactiva
  * Botón flotante con panel desplegable que muestra guías rápidas
@@ -17,6 +18,7 @@ const HelpIcon = ({ className = "h-8 w-8" }) => (
     <circle cx="12" cy="18.25" r="1.35" />
   </svg>
 );
+HelpIcon.propTypes = { className: PropTypes.string };
 
 const guides = [
   {
@@ -153,5 +155,7 @@ const HelpGuide = () => {
     </>
   );
 };
+
+HelpGuide.propTypes = { className: PropTypes.string };
 
 export default HelpGuide;

@@ -8,21 +8,6 @@ import { Link } from "react-router-dom";
 import { getTracking } from "../services/api.js";
 import Timeline from "../components/Timeline.jsx";
 
-const formatDate = (value) => {
-  if (!value) return "";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value || "";
-  return new Intl.DateTimeFormat("es-PE", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Lima",
-    hour12: true
-  }).format(date);
-};
-
 const statusTone = (status) => {
   if (status === "Entregado") return "bg-brand-50 text-brand-700";
   if (status === "En Tránsito") return "bg-accent-50 text-accent-500";

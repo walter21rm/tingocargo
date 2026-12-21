@@ -70,32 +70,54 @@ const toIsoUtc = (value) => {
   return value;
 };
 
+/** Normaliza DATE de PostgreSQL a YYYY-MM-DD (evita Invalid Date en el frontend) */
+const toDateOnly = (value) => {
+  if (!value) return null;
+  if (value instanceof Date && !Number.isNaN(value.getTime())) {
+    return value.toISOString().slice(0, 10);
+  }
+  const raw = String(value).trim();
+  const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : null;
+};
+
+const deriveEstadoPago = (pagado, metodoPago) => {
+  if (pagado) return "Pagado";
+  if (metodoPago === "efectivo") return "Pendiente de cobro";
+  return "Pendiente";
+};
+
 /** Transforma una fila de la tabla paquetes (snake_case) al formato camelCase del frontend */
-const mapPackageRow = (row) => ({
-  id: row.id,
-  codigoSeguimiento: row.codigo_seguimiento,
-  tipoEnvio: row.tipo_envio || "distribuidora_cliente",
-  remitenteId: row.remitente_id,
-  remitenteClienteId: row.remitente_cliente_id,
-  destinatarioId: row.destinatario_id,
-  operadorId: row.operador_id,
-  repartidorId: row.repartidor_id,
-  sucursalOrigenId: row.sucursal_origen_id,
-  sucursalDestinoId: row.sucursal_destino_id,
-  destinoTexto: decryptField(row.destino_texto) || "",
-  descripcion: row.descripcion,
-  estadoActual: row.estado_actual,
-  reprogramacionFecha: row.reprogramacion_fecha,
-  reprogramacionHoraInicio: row.reprogramacion_hora_inicio,
-  reprogramacionHoraFin: row.reprogramacion_hora_fin,
-  reprogramacionDireccion: decryptField(row.reprogramacion_direccion),
-  pesoKg: parseFloat(row.peso_kg) || 0,
-  precioEnvio: parseFloat(row.precio_envio) || 0,
-  quienPaga: row.quien_paga || "remitente",
-  pagado: Boolean(row.pagado),
-  metodoPago: row.metodo_pago || null,
-  creadoEn: toIsoUtc(row.creado_en)
-});
+const mapPackageRow = (row) => {
+  const pagado = Boolean(row.pagado);
+  const metodoPago = row.metodo_pago || null;
+  return {
+    id: row.id,
+    codigoSeguimiento: row.codigo_seguimiento,
+    tipoEnvio: row.tipo_envio || "distribuidora_cliente",
+    remitenteId: row.remitente_id,
+    remitenteClienteId: row.remitente_cliente_id,
+    destinatarioId: row.destinatario_id,
+    operadorId: row.operador_id,
+    repartidorId: row.repartidor_id,
+    sucursalOrigenId: row.sucursal_origen_id,
+    sucursalDestinoId: row.sucursal_destino_id,
+    destinoTexto: decryptField(row.destino_texto) || "",
+    descripcion: row.descripcion,
+    estadoActual: row.estado_actual,
+    reprogramacionFecha: toDateOnly(row.reprogramacion_fecha),
+    reprogramacionHoraInicio: row.reprogramacion_hora_inicio,
+    reprogramacionHoraFin: row.reprogramacion_hora_fin,
+    reprogramacionDireccion: decryptField(row.reprogramacion_direccion),
+    pesoKg: parseFloat(row.peso_kg) || 0,
+    precioEnvio: parseFloat(row.precio_envio) || 0,
+    quienPaga: row.quien_paga || "remitente",
+    pagado,
+    metodoPago,
+    estadoPago: deriveEstadoPago(pagado, metodoPago),
+    creadoEn: toIsoUtc(row.creado_en)
+  };
+};
 
 /** Transforma una fila de paquete con JOINs expandidos (remitente, destinatario, operador, etc.) */
 const mapPackageDetailsRow = (row) => ({
@@ -256,18 +278,23 @@ export const getClientById = async (id) => {
   };
 };
 
-/** Busca un cliente por su número de documento (solo dígitos, ignora guiones y letras) */
+/** Busca un cliente por documento (desencripta porque documento puede estar cifrado) */
 export const getClientByDocumento = async (documento) => {
   const doc = String(documento || "").replace(/\D/g, "");
   if (!doc) return null;
-  const { rows } = await query(
-    `SELECT * FROM clientes
-     WHERE regexp_replace(documento, '\D', '', 'g') = $1
-     ORDER BY id DESC
-     LIMIT 1`,
-    [doc]
-  );
-  return rows[0] || null;
+  const { rows } = await query("SELECT * FROM clientes ORDER BY id DESC");
+  for (const row of rows) {
+    const plain = decryptField(row.documento);
+    if (String(plain || "").replace(/\D/g, "") === doc) {
+      return {
+        ...row,
+        documento: plain,
+        telefono: decryptField(row.telefono),
+        direccion: decryptField(row.direccion)
+      };
+    }
+  }
+  return null;
 };
 
 /* ── Distribuidoras ──────────────────────────────────────── */
@@ -361,7 +388,15 @@ export const listUsers = async () => {
 
 export const getUserById = async (id) => {
   const { rows } = await query("SELECT * FROM usuarios WHERE id = $1", [id]);
-  return rows[0] || null;
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    ...row,
+    telefono: decryptField(row.telefono),
+    rolId: row.rol_id,
+    sucursalId: row.sucursal_id,
+    clienteId: row.cliente_id
+  };
 };
 
 /** Busca un usuario por email (case insensitive). Usado en el login. */
@@ -385,7 +420,7 @@ export const getOperatorPhone = async () => {
      LIMIT 1`,
     ["Operador logístico"]
   );
-  return rows[0]?.telefono || "";
+  return decryptField(rows[0]?.telefono) || "";
 };
 
 /** Lista todos los operadores logísticos activos */
@@ -664,6 +699,28 @@ export const markPackagePagado = async (id, metodoPago = null) => {
     [validMetodo, id]
   );
   return rows[0] ? mapPackageRow(rows[0]) : null;
+};
+
+/** Registra pago en efectivo pendiente de cobro (portal cliente — D-12) */
+export const markPackagePendienteCobro = async (id, metodoPago = "efectivo") => {
+  const validMetodo = METODOS_PAGO_VALIDOS.includes(metodoPago)
+    ? metodoPago
+    : "efectivo";
+  const { rows } = await query(
+    "UPDATE paquetes SET pagado = false, metodo_pago = $1 WHERE id = $2 RETURNING *",
+    [validMetodo, id]
+  );
+  return rows[0] ? mapPackageRow(rows[0]) : null;
+};
+
+/** Cuenta paquetes donde el usuario es operador o repartidor (D-06) */
+export const countPackagesByUser = async (userId) => {
+  const { rows } = await query(
+    `SELECT COUNT(*)::int AS total FROM paquetes
+     WHERE operador_id = $1 OR repartidor_id = $1`,
+    [userId]
+  );
+  return rows[0]?.total || 0;
 };
 
 /** Obtiene el detalle completo de un paquete con todos sus JOINs y el historial de estados */

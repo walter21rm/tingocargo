@@ -1,3 +1,4 @@
+import PropTypes from "prop-types";
 /**
  * StatCard.jsx — Tarjeta de estadística mejorada
  * Tarjeta con fondo de color, ícono resaltado y animación hover.
@@ -46,6 +47,13 @@ const StatCard = ({ label, value, icon, tone = "brand" }) => {
       </div>
     </div>
   );
+};
+
+StatCard.propTypes = {
+  label: PropTypes.string,
+  value: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+  icon: PropTypes.node,
+  tone: PropTypes.string
 };
 
 export default StatCard;

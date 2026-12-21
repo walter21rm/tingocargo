@@ -273,17 +273,18 @@ describe("Requisitos no funcionales", () => {
   });
 
   it("RNF10 auditoria", async () => {
+    // p1 inicia en "En Tránsito"; transición válida siguiente: Intento fallido
     const changed = await request(baseUrl, "/api/packages/p1/status", {
       method: "PATCH",
       headers: authHeaders(),
-      body: JSON.stringify({ estado: "En Tránsito", observacion: "Auditoria RNF-10" })
+      body: JSON.stringify({ estado: "Intento fallido", observacion: "Auditoria RNF-10" })
     });
     assert.equal(changed.status, 200);
     const detail = await request(baseUrl, "/api/packages/p1", {
       headers: { Authorization: `Bearer ${token}` }
     });
     const last = detail.body.historial.at(-1);
-    assert.equal(last.estado, "En Tránsito");
+    assert.equal(last.estado, "Intento fallido");
     assert.equal(last.usuarioNombre, "Administrador Sistema");
     assert.ok(last.fechaHora);
     const log = await request(baseUrl, "/api/activity-log", {

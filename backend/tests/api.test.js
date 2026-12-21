@@ -229,7 +229,7 @@ describe("API logística", () => {
       body: JSON.stringify({
         tipo: "persona",
         nombre: "Cliente Test",
-        documento: "12345678",
+        documento: "87654321",
         telefono: "900111222",
         telefonoPais: "PE",
         telefonoNumero: "900111222",
@@ -271,6 +271,7 @@ describe("API logística", () => {
         sucursalDestinoId: "b2",
         destinoTexto: "Jr. Test 123",
         descripcion: "Caja prueba",
+        pesoKg: 1.5,
         repartidorId: courierUser.id
       })
     });
@@ -295,6 +296,7 @@ describe("API logística", () => {
         sucursalDestinoId: "b2",
         destinoTexto: "Jr. Courier 456",
         descripcion: "Caja courier",
+        pesoKg: 1.2,
         operadorId: operatorUser.id,
         repartidorId: courierUser.id
       })
@@ -302,6 +304,18 @@ describe("API logística", () => {
     assert.equal(res.status, 201);
     packageIdForCourier = res.body?.id;
     assert.ok(packageIdForCourier);
+
+    // Deja el paquete en tránsito para que el repartidor pueda confirmar entrega
+    const transit = await request(
+      baseUrl,
+      `/api/packages/${packageIdForCourier}/status`,
+      {
+        method: "PATCH",
+        headers: { ...jsonHeaders, Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ estado: "En Tránsito", observacion: "Sale a ruta" })
+      }
+    );
+    assert.equal(transit.status, 200);
   });
 
   /**
@@ -323,7 +337,8 @@ describe("API logística", () => {
         sucursalOrigenId: "b1",
         sucursalDestinoId: "b2",
         destinoTexto: "Jr. Cliente a Cliente 789",
-        descripcion: "Sobre de documentos"
+        descripcion: "Sobre de documentos",
+        pesoKg: 1
       })
     });
     assert.equal(res.status, 201);
@@ -473,25 +488,23 @@ describe("API logística", () => {
     });
     assert.equal(resUpdate.status, 200);
 
-    const del = await request(baseUrl, `/api/users/${operatorUser.id}`, {
+    // D-06: no se puede eliminar si tiene paquetes asignados
+    const delBlocked = await request(baseUrl, `/api/users/${operatorUser.id}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` }
     });
-    assert.equal(del.status, 200);
-    assert.equal(del.body?.ok, true);
+    assert.equal(delBlocked.status, 409);
   });
 
   /**
    * LIMPIEZA: ELIMINAR REPARTIDOR DE PRUEBA
-   * DELETE /api/users/:id del repartidor creado. Deja el entorno limpio
-   * tras las pruebas. Verifica 200 y body.ok === true.
+   * DELETE /api/users/:id del repartidor creado. Con paquetes asignados → 409 (D-06).
    */
   it("elimina repartidor de prueba", async () => {
     const del = await request(baseUrl, `/api/users/${courierUser.id}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${token}` }
     });
-    assert.equal(del.status, 200);
-    assert.equal(del.body?.ok, true);
+    assert.equal(del.status, 409);
   });
 });

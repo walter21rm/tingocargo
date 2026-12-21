@@ -189,6 +189,15 @@ export const createClient = (payload) =>
     body: JSON.stringify(payload)
   });
 
+/** Portal del cliente: destinatarios y sucursales (rutas scoped) */
+export const listClientRecipients = () => apiFetch("/api/client/recipients");
+export const createClientRecipient = (payload) =>
+  apiFetch("/api/client/recipients", {
+    method: "POST",
+    body: JSON.stringify(payload)
+  });
+export const listClientBranches = () => apiFetch("/api/client/branches");
+
 /* ── Paquetes ─────────────────────────────────────────────── */
 
 export const listPackages = () => apiFetch("/api/packages/expanded");

@@ -1,8 +1,9 @@
 /**
  * Timeline.jsx — Línea de tiempo de estados del paquete
- * Línea de tiempo visual que muestra los estados del paquete.
- * Incluye fechas y observaciones para cada estado.
  */
+import PropTypes from "prop-types";
+import { formatDateTime } from "../utils/dates.js";
+
 const statusMeta = {
   "En Almacén": {
     color: "bg-warning-50 text-warning-500",
@@ -45,36 +46,7 @@ const statusMeta = {
   }
 };
 
-const normalizeDate = (value) => {
-  if (!value) return null;
-  if (value instanceof Date) return value;
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    if (trimmed.endsWith("Z") || /[+-]\d{2}:?\d{2}$/.test(trimmed)) {
-      return new Date(trimmed);
-    }
-    const withT = trimmed.includes("T") ? trimmed : trimmed.replace(" ", "T");
-    return new Date(`${withT}Z`);
-  }
-  return new Date(value);
-};
-
-const formatDate = (value) => {
-  const date = normalizeDate(value);
-  if (!date || Number.isNaN(date.getTime())) return value || "";
-  return new Intl.DateTimeFormat("es-PE", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: "America/Lima",
-    hour12: true
-  }).format(date);
-};
-
-const Timeline = ({ items, title = "Historial de seguimiento" }) => {
+const Timeline = ({ items = [], title = "Historial de seguimiento" }) => {
   return (
     <div className="rounded-2xl bg-white p-6 shadow-sm border border-slate-100">
       <h3 className="text-lg font-semibold text-slate-900">{title}</h3>
@@ -85,7 +57,7 @@ const Timeline = ({ items, title = "Historial de seguimiento" }) => {
             <li key={`${item.estado}-${index}`} className="flex gap-4">
               <div className="flex flex-col items-center">
                 <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-2xl ${meta.color}`}
+                  className={`flex h-11 w-11 items-center justify-center rounded-2xl ${meta.color}`}
                 >
                   {meta.icon}
                 </span>
@@ -95,7 +67,9 @@ const Timeline = ({ items, title = "Historial de seguimiento" }) => {
               </div>
               <div className="pb-2">
                 <p className="font-semibold text-slate-800">{item.estado}</p>
-                <p className="text-sm text-slate-500">{formatDate(item.fechaHora)}</p>
+                <p className="text-sm text-slate-500">
+                  {formatDateTime(item.fechaHora)}
+                </p>
                 {item.observacion && (
                   <p className="text-sm text-slate-600">{item.observacion}</p>
                 )}
@@ -106,6 +80,17 @@ const Timeline = ({ items, title = "Historial de seguimiento" }) => {
       </ol>
     </div>
   );
+};
+
+Timeline.propTypes = {
+  items: PropTypes.arrayOf(
+    PropTypes.shape({
+      estado: PropTypes.string,
+      fechaHora: PropTypes.oneOfType([PropTypes.string, PropTypes.instanceOf(Date)]),
+      observacion: PropTypes.string
+    })
+  ),
+  title: PropTypes.string
 };
 
 export default Timeline;
